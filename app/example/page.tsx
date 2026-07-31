@@ -78,7 +78,7 @@ export default function ExamplePage() {
 
   return <>
     <nav className="guide-nav">
-      <Link href="/" className="brand-link">切切贴</Link>
+      <Link href="/" className="brand-link" onClick={() => { try { sessionStorage.setItem("qiqietie:skipRestore", "1"); } catch {} }}>切切贴</Link>
       <div style={{ display: "flex", gap: 14 }}>
         <Link href="/guide" className="back">使用说明</Link>
         <Link href="/" className="back">返回工作台</Link>

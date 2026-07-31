@@ -108,6 +108,9 @@ export default function StickerStudio() {
   useEffect(() => {
     let active = true;
     (async () => {
+      let skipRestore = false;
+      try { skipRestore = sessionStorage.getItem("qiqietie:skipRestore") === "1"; if (skipRestore) sessionStorage.removeItem("qiqietie:skipRestore"); } catch {}
+      if (skipRestore) { setStorageReady(true); return; }
       try {
         const all = await listLocalProjects(); if (!active) return; setProjects(all);
         const lastId = localStorage.getItem("qiqietie:last-project");
