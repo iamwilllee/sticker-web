@@ -79,6 +79,17 @@ export default function StickerStudio() {
     loadImageBlob(file, file.name.replace(/\.[^.]+$/, "") || "sticker-pack", crypto.randomUUID());
   }, [loadImageBlob]);
 
+  const loadExampleImage = useCallback(async () => {
+    try {
+      const response = await fetch("/example-chibi.jpg");
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      loadImageBlob(blob, "示例表情包", crypto.randomUUID());
+    } catch {
+      setNotice("示例图片加载失败，请换张图或刷新重试");
+    }
+  }, [loadImageBlob]);
+
   const restoreProject = useCallback((project: LocalProject) => {
     setColumns(project.columns); setRows(project.rows); setXGuides(project.xGuides); setYGuides(project.yGuides);
     setSelected(Math.min(project.selected, project.columns * project.rows - 1));
@@ -188,7 +199,8 @@ export default function StickerStudio() {
     </header>
 
     {!image ? <section className="welcome">
-      <div className="welcome-copy"><span className="eyebrow">完全离线的图片工作流</span><h1>把一张表情大图，<br />切成一套能用的贴纸。</h1><p>自由校正网格、逐张移动缩放、智能去白底、添加透明描边，并批量输出微信常用尺寸。</p><div className="feature-row"><span>自由切片</span><span>边缘去白底</span><span>橡皮擦</span><span>自动保存</span></div><Link href="/example" className="example-card"><div className="example-img-wrap">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/example-chibi.jpg" alt="AI 生图 + 切片示例：4×4 Q 版表情包" /></div><div className="example-info"><strong>📸 看一个完整示例</strong><span>AI 生图 Prompt 模板 → 切切贴切片 → 上架微信表情</span></div></Link></div>
+      <div className="welcome-copy"><span className="eyebrow">完全离线的图片工作流</span><h1>把一张表情大图，<br />切成一套能用的贴纸。</h1><p>自由校正网格、逐张移动缩放、智能去白底、添加透明描边，并批量输出微信常用尺寸。</p><div className="feature-row"><span>自由切片</span><span>边缘去白底</span><span>橡皮擦</span><span>自动保存</span></div><Link href="/example" className="example-card"><div className="example-img-wrap">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/example-chibi.jpg" alt="AI 生图 + 切片示例：4×4 Q 版表情包" /></div><div className="example-info"><strong>📸 看一个完整示例</strong><span>AI 生图 Prompt 模板 → 切切贴切片 → 上架微信表情</span></div></Link>
+      <button type="button" className="primary-button example-start" onClick={loadExampleImage}>🎯 用示例图片直接体验</button></div>
       <div className="drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); loadFile(event.dataTransfer.files[0]); }} onClick={() => inputRef.current?.click()}><div className="drop-visual"><span>✦</span><b>4 × 4</b></div><h2>拖入表情包大图</h2><p>或点击选择 PNG、JPG、WebP</p><button className="primary-button">选择图片</button><small>也可以直接 ⌘V / Ctrl+V 粘贴图片</small></div>
     </section> : <section className="workspace">
       <aside className="left-panel panel"><div className="panel-heading"><div><span className="step-dot">1</span><strong>切片列表</strong></div><span>{count} 张</span></div><div className="thumb-grid">{crops.map((crop, index) => <button key={index} className={index === selected ? "thumb-item selected" : "thumb-item"} onClick={() => setSelected(index)}><TileCanvas image={image} crop={crop} settings={settings[index] ?? defaultSettings} selected={index === selected} /><span>{String(index + 1).padStart(2, "0")}</span></button>)}</div></aside>
