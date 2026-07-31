@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ChangeEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canvasToBlob, CropRect, downloadBlob, renderSticker, StickerSettings } from "./image-utils";
 import { deleteLocalProject, getLocalProject, listLocalProjects, LocalProject, saveLocalProject } from "./local-projects";
@@ -178,7 +179,7 @@ export default function StickerStudio() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark">切</span><div><strong>切切贴</strong><small>本地表情包工作台</small></div></div>
       <div className="top-center"><div className="privacy-pill"><span />本地处理 · 图片不上传</div>{image && <div className={`save-pill ${saveState}`}><span />{saveState === "saving" ? "正在保存" : saveState === "error" ? "保存失败" : "已自动保存"}</div>}</div>
-      <div className="top-actions"><button className="ghost-button" onClick={() => { refreshProjects(); setHistoryOpen(true); }}>操作记录{projects.length ? ` (${projects.length})` : ""}</button><button className="ghost-button" onClick={() => inputRef.current?.click()}>重新导入</button><button className="primary-button" disabled={!image || exporting} onClick={downloadAll}>{exporting ? "正在打包…" : "导出全部 ZIP"}</button></div>
+      <div className="top-actions"><Link href="/guide" className="ghost-button">使用说明</Link><button className="ghost-button" onClick={() => { refreshProjects(); setHistoryOpen(true); }}>操作记录{projects.length ? ` (${projects.length})` : ""}</button><button className="ghost-button" onClick={() => inputRef.current?.click()}>重新导入</button><button className="primary-button" disabled={!image || exporting} onClick={downloadAll}>{exporting ? "正在打包…" : "导出全部 ZIP"}</button></div>
     </header>
 
     {!image ? <section className="welcome">
