@@ -18,6 +18,11 @@ export default function GuidePage() {
         <span className="eyebrow">GUIDE</span>
         <h1>使用说明 &amp; 上架微信表情</h1>
         <p>从一张表情大图到微信表情商店，这一步步走通。所有图片只在你的浏览器里处理，不会上传任何服务器。</p>
+        <div style={{ marginTop: 14 }}>
+          <Link href="/example" className="primary-button" style={{ display: "inline-flex", textDecoration: "none", padding: "10px 20px", fontSize: 13 }}>
+            📸 查看完整示例（AI 生图 + 切片 + 上架）
+          </Link>
+        </div>
       </header>
 
       <section className="guide-section">
