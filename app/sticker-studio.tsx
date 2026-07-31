@@ -4,10 +4,8 @@ import Link from "next/link";
 import { ChangeEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canvasToBlob, CropRect, downloadBlob, renderSticker, StickerSettings } from "./image-utils";
 import { deleteLocalProject, getLocalProject, listLocalProjects, LocalProject, saveLocalProject } from "./local-projects";
+import { defaultSettings, makeGuides, newSettings } from "./project-factory";
 
-const defaultSettings: StickerSettings = { offsetX: 0, offsetY: 0, zoom: 1, removeBackground: true, tolerance: 22, outline: true, outlineSize: 7, padding: 20, eraserPaths: [] };
-const newSettings = (): StickerSettings => ({ ...defaultSettings, eraserPaths: [] });
-const makeGuides = (count: number) => Array.from({ length: count + 1 }, (_, index) => index / count);
 const clampGuide = (value: number, guides: number[], index: number) => Math.max(guides[index - 1] + 0.025, Math.min(guides[index + 1] - 0.025, value));
 
 function TileCanvas({ image, crop, settings, selected }: { image: HTMLImageElement; crop: CropRect; settings: StickerSettings; selected: boolean }) {
@@ -79,17 +77,6 @@ export default function StickerStudio() {
     loadImageBlob(file, file.name.replace(/\.[^.]+$/, "") || "sticker-pack", crypto.randomUUID());
   }, [loadImageBlob]);
 
-  const loadExampleImage = useCallback(async () => {
-    try {
-      const response = await fetch("/example-chibi.jpg");
-      if (!response.ok) throw new Error();
-      const blob = await response.blob();
-      loadImageBlob(blob, "示例表情包", crypto.randomUUID());
-    } catch {
-      setNotice("示例图片加载失败，请换张图或刷新重试");
-    }
-  }, [loadImageBlob]);
-
   const restoreProject = useCallback((project: LocalProject) => {
     setColumns(project.columns); setRows(project.rows); setXGuides(project.xGuides); setYGuides(project.yGuides);
     setSelected(Math.min(project.selected, project.columns * project.rows - 1));
@@ -100,17 +87,18 @@ export default function StickerStudio() {
 
   const refreshProjects = useCallback(async () => { try { setProjects(await listLocalProjects()); } catch { setSaveState("error"); } }, []);
 
-  const goHome = useCallback(() => {
-    setImageUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return ""; });
-    setImage(null); setSourceBlob(null); setSelected(0); setHistoryOpen(false);
-  }, []);
+  const loadExampleInEditor = useCallback(async () => {
+    try {
+      const response = await fetch("/example-chibi.jpg");
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      loadFile(new File([blob], "示例表情包.png", { type: "image/png" }));
+    } catch { setNotice("示例图片加载失败，请刷新重试"); }
+  }, [loadFile]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      let skipRestore = false;
-      try { skipRestore = sessionStorage.getItem("qiqietie:skipRestore") === "1"; if (skipRestore) sessionStorage.removeItem("qiqietie:skipRestore"); } catch {}
-      if (skipRestore) { setStorageReady(true); return; }
       try {
         const all = await listLocalProjects(); if (!active) return; setProjects(all);
         const lastId = localStorage.getItem("qiqietie:last-project");
@@ -192,22 +180,23 @@ export default function StickerStudio() {
       setNotice(`已导出 ${count} 张 ${outputWidth} × ${outputHeight} 透明 PNG`);
     } catch { setNotice("导出失败，请重试"); } finally { setExporting(false); }
   };
+
   const removeProject = async (id: string) => { if (id !== projectId) { await deleteLocalProject(id); await refreshProjects(); } };
 
   return <main className="app-shell">
     <header className="topbar">
-      <button type="button" className="brand" aria-label="返回首页" onClick={goHome}><span className="brand-mark">切</span><div><strong>切切贴</strong><small>本地表情包工作台</small></div></button>
+      <Link href="/" className="brand" aria-label="返回首页"><span className="brand-mark">切</span><div><strong>切切贴</strong><small>本地表情包工作台</small></div></Link>
       <div className="top-center"><div className="privacy-pill"><span />本地处理 · 图片不上传</div>{image && <div className={`save-pill ${saveState}`}><span />{saveState === "saving" ? "正在保存" : saveState === "error" ? "保存失败" : "已自动保存"}</div>}</div>
       <div className="top-actions"><Link href="/guide" className="ghost-button">使用说明</Link>{image && <><button className="ghost-button" onClick={() => { refreshProjects(); setHistoryOpen(true); }}>操作记录{projects.length ? ` (${projects.length})` : ""}</button><button className="ghost-button" onClick={() => inputRef.current?.click()}>重新导入</button><button className="primary-button" disabled={!image || exporting} onClick={downloadAll}>{exporting ? "正在打包…" : "导出全部 ZIP"}</button></>}</div>
     </header>
 
-    {!image ? <section className="welcome">
-      <div className="welcome-copy"><span className="eyebrow">完全离线的图片工作流</span><h1>把一张表情大图，<br />切成一套能用的贴纸。</h1><p>自由校正网格、逐张移动缩放、智能去白底、添加透明描边，并批量输出微信常用尺寸。</p><div className="feature-row"><span>自由切片</span><span>边缘去白底</span><span>橡皮擦</span><span>自动保存</span></div>
-      <div className="example-demo">
-        <div className="demo-preview">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/example-chibi.jpg" alt="AI 生图 + 切片示例：4×4 Q 版表情包" /></div>
-        <div className="demo-body"><strong>📸 AI 生图 × 切切贴 完整示例</strong><span>Prompt 模板 → 自动切片 → 精调导出 → 上架微信表情商店</span><button type="button" className="primary-button demo-go" onClick={loadExampleImage}>用这张图直接体验</button><Link href="/example" className="demo-link">查看完整 Prompt 模板 →</Link></div>
-      </div></div>
-      <div className="drop-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); loadFile(event.dataTransfer.files[0]); }} onClick={() => inputRef.current?.click()}><div className="drop-visual"><span>✦</span><b>4 × 4</b></div><h2>拖入表情包大图</h2><p>或点击选择 PNG、JPG、WebP</p><button className="primary-button">选择图片</button><small>也可以直接 ⌘V / Ctrl+V 粘贴图片</small></div>
+    {!image ? <section className="editor-empty">
+      <div className="empty-card">
+        <div className="empty-mark">✦</div>
+        <h2>还没有打开的表情大图</h2>
+        <p>回到首页拖入图片，或先拿示例图练练手</p>
+        <div className="empty-actions"><Link href="/" className="ghost-button">返回首页</Link><button type="button" className="primary-button" onClick={loadExampleInEditor}>载入示例图</button></div>
+      </div>
     </section> : <section className="workspace">
       <aside className="left-panel panel"><div className="panel-heading"><div><span className="step-dot">1</span><strong>切片列表</strong></div><span>{count} 张</span></div><div className="thumb-grid">{crops.map((crop, index) => <button key={index} className={index === selected ? "thumb-item selected" : "thumb-item"} onClick={() => setSelected(index)}><TileCanvas image={image} crop={crop} settings={settings[index] ?? defaultSettings} selected={index === selected} /><span>{String(index + 1).padStart(2, "0")}</span></button>)}</div></aside>
       <div className="center-stage"><div className="stage-tabs"><button>切片校正</button><span>拖动参考线，让每个角色完整落入单格</span></div><div className="grid-card panel">

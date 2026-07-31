@@ -10,7 +10,7 @@ export default function GuidePage() {
   return <>
     <nav className="guide-nav">
       <Link href="/" className="brand-link">切切贴</Link>
-      <Link href="/" className="back">← 返回工作台</Link>
+      <Link href="/editor" className="back">← 返回工作台</Link>
     </nav>
 
     <main className="guide-page">

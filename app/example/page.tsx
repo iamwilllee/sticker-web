@@ -78,10 +78,10 @@ export default function ExamplePage() {
 
   return <>
     <nav className="guide-nav">
-      <Link href="/" className="brand-link" onClick={() => { try { sessionStorage.setItem("qiqietie:skipRestore", "1"); } catch {} }}>切切贴</Link>
+      <Link href="/" className="brand-link">切切贴</Link>
       <div style={{ display: "flex", gap: 14 }}>
         <Link href="/guide" className="back">使用说明</Link>
-        <Link href="/" className="back">返回工作台</Link>
+        <Link href="/editor" className="back">返回工作台</Link>
       </div>
     </nav>
 
@@ -226,7 +226,7 @@ export default function ExamplePage() {
       <section className="guide-section" style={{ textAlign: "center" }}>
         <h2 style={{ justifyContent: "center" }}><span className="num">✦</span>开始制作</h2>
         <p style={{ marginBottom: 18 }}>准备好参考图了吗？直接进入工作台开始切片。</p>
-        <Link href="/" className="primary-button" style={{ display: "inline-flex", textDecoration: "none", padding: "13px 28px", fontSize: 15 }}>
+        <Link href="/editor" className="primary-button" style={{ display: "inline-flex", textDecoration: "none", padding: "13px 28px", fontSize: 15 }}>
           打开切切贴工作台 →
         </Link>
       </section>

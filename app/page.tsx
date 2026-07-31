@@ -1,5 +1,5 @@
-import StickerStudio from "./sticker-studio";
+import Welcome from "./welcome";
 
 export default function Home() {
-  return <StickerStudio />;
+  return <Welcome />;
 }
