@@ -9,7 +9,7 @@ import { createProject } from "./project-factory";
 export default function Welcome() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [notice, setNotice] = useState("所有图片只在当前浏览器处理，不会上传云端");
+  const [notice, setNotice] = useState("切图在浏览器本地处理；存入云端角色库后可双端同步");
 
   const startWithBlob = useCallback(async (blob: Blob, name: string) => {
     try {
@@ -40,9 +40,9 @@ export default function Welcome() {
 
   return <main className="app-shell">
     <header className="topbar">
-      <Link href="/" className="brand" aria-label="返回首页"><span className="brand-mark">切</span><div><strong>切切贴</strong><small>本地表情包工作台</small></div></Link>
-      <div className="top-center"><div className="privacy-pill"><span />本地处理 · 图片不上传</div></div>
-      <div className="top-actions"><Link href="/guide" className="ghost-button">使用说明</Link></div>
+      <Link href="/" className="brand" aria-label="返回首页"><span className="brand-mark">切</span><div><strong>表情切切工坊</strong><small>本地表情包工作台</small></div></Link>
+      <div className="top-center"><div className="privacy-pill"><span />切图本地处理</div></div>
+      <div className="top-actions"><Link href="/prompts" className="ghost-button">Prompt 广场</Link><Link href="/guide" className="ghost-button">使用说明</Link></div>
     </header>
 
     <section className="welcome">

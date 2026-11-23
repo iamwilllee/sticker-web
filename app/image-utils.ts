@@ -132,3 +132,91 @@ export function downloadBlob(blob: Blob, filename: string) {
   const anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/**
+ * Auto-detect grid layout (columns × rows) from a sticker sheet image.
+ *
+ * Strategy: projection-profile analysis.
+ * - Downsample to ≤400px for performance.
+ * - For each row/column compute the fraction of pixels that are "bright"
+ *   (near-white, R/G/B all > BRIGHT_THRESHOLD).
+ * - White gutter bands have a high fraction; content bands have a low fraction.
+ * - Count content bands → columns (vertical projection) / rows (horizontal projection).
+ * - Return a confidence score; callers should fallback to 4×4 when confidence is low.
+ */
+export function detectGrid(image: HTMLImageElement): { columns: number; rows: number; confidence: number } {
+  const SAMPLE_SIZE = 400;       // max side length after downsampling
+  const BRIGHT = 215;            // per-channel threshold for "bright/white" pixel (0-255)
+  const SEP_THRESHOLD = 0.80;   // a column/row with ≥80% bright pixels is a "separator"
+  const MARGIN_RATIO = 0.03;    // ignore this fraction of pixels at each edge (outer border)
+  const MIN_BANDS = 2;
+  const MAX_BANDS = 8;
+
+  const sw = Math.min(image.naturalWidth, SAMPLE_SIZE);
+  const sh = Math.min(image.naturalHeight, SAMPLE_SIZE);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = sw; canvas.height = sh;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return { columns: 4, rows: 4, confidence: 0 };
+  ctx.drawImage(image, 0, 0, sw, sh);
+  const { data } = ctx.getImageData(0, 0, sw, sh);
+
+  // Build brightness profiles
+  const colProfile = new Float32Array(sw);
+  for (let x = 0; x < sw; x++) {
+    let bright = 0;
+    for (let y = 0; y < sh; y++) {
+      const i = (y * sw + x) * 4;
+      if (data[i] > BRIGHT && data[i + 1] > BRIGHT && data[i + 2] > BRIGHT) bright++;
+    }
+    colProfile[x] = bright / sh;
+  }
+
+  const rowProfile = new Float32Array(sh);
+  for (let y = 0; y < sh; y++) {
+    let bright = 0;
+    for (let x = 0; x < sw; x++) {
+      const i = (y * sw + x) * 4;
+      if (data[i] > BRIGHT && data[i + 1] > BRIGHT && data[i + 2] > BRIGHT) bright++;
+    }
+    rowProfile[y] = bright / sw;
+  }
+
+  function countBands(profile: Float32Array, len: number): { count: number; confidence: number } {
+    const margin = Math.max(1, Math.floor(len * MARGIN_RATIO));
+    let bands = 0;
+    let inContent = false;
+    // Count content bands (runs where fraction < SEP_THRESHOLD)
+    for (let i = margin; i < len - margin; i++) {
+      if (profile[i] < SEP_THRESHOLD) {
+        if (!inContent) { bands++; inContent = true; }
+      } else {
+        inContent = false;
+      }
+    }
+    const valid = bands >= MIN_BANDS && bands <= MAX_BANDS;
+    if (!valid) return { count: 4, confidence: 0 };
+
+    // Confidence: how cleanly the separator bands are separated from content bands
+    let sepSum = 0, sepCount = 0, contentSum = 0, contentCount = 0;
+    for (let i = margin; i < len - margin; i++) {
+      if (profile[i] >= SEP_THRESHOLD) { sepSum += profile[i]; sepCount++; }
+      else { contentSum += profile[i]; contentCount++; }
+    }
+    const avgSep = sepCount > 0 ? sepSum / sepCount : 1;
+    const avgContent = contentCount > 0 ? contentSum / contentCount : 0;
+    // separation delta 0→1; we want it to be large
+    const confidence = Math.min(1, (avgSep - avgContent) * 2.5);
+    return { count: bands, confidence };
+  }
+
+  const cols = countBands(colProfile, sw);
+  const rows = countBands(rowProfile, sh);
+
+  return {
+    columns: cols.count,
+    rows: rows.count,
+    confidence: (cols.confidence + rows.confidence) / 2,
+  };
+}

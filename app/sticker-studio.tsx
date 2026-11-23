@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { addCharacter, updateLibrary } from "./comment-library";
 import { ChangeEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { canvasToBlob, CropRect, downloadBlob, renderSticker, StickerSettings } from "./image-utils";
+import { canvasToBlob, CropRect, detectGrid, downloadBlob, renderSticker, StickerSettings } from "./image-utils";
 import { deleteLocalProject, getLocalProject, listLocalProjects, LocalProject, saveLocalProject } from "./local-projects";
 import { defaultSettings, makeGuides, newSettings } from "./project-factory";
 
@@ -36,12 +37,16 @@ export default function StickerStudio() {
   const [eraserSize, setEraserSize] = useState(22);
   const [isErasing, setIsErasing] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [notice, setNotice] = useState("所有图片只在当前浏览器处理，不会上传云端");
+  const [notice, setNotice] = useState("切图在浏览器本地处理；存入云端角色库后可双端同步");
   const [projectId, setProjectId] = useState("");
   const [projects, setProjects] = useState<LocalProject[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [storageReady, setStorageReady] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [previewCols, setPreviewCols] = useState(4);
 
   const count = columns * rows;
   const current = settings[selected] ?? defaultSettings;
@@ -64,7 +69,22 @@ export default function StickerStudio() {
       setImageUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return url; });
       setImage(nextImage); setSourceBlob(blob); setFileName(name); setProjectId(id);
       localStorage.setItem("qiqietie:last-project", id);
-      setNotice(restored ? `已恢复「${name}」的上次进度` : `已载入 ${nextImage.naturalWidth} × ${nextImage.naturalHeight}，拖动橙色参考线可校正切片`);
+      if (restored) {
+        setNotice(`已恢复「${name}」的上次进度`);
+      } else {
+        // Auto-detect grid layout from image content
+        const { columns: detCols, rows: detRows, confidence } = detectGrid(nextImage);
+        const CONFIDENCE_THRESHOLD = 0.45;
+        if (confidence >= CONFIDENCE_THRESHOLD) {
+          setColumns(detCols); setRows(detRows);
+          setXGuides(makeGuides(detCols)); setYGuides(makeGuides(detRows));
+          setSettings(Array.from({ length: detCols * detRows }, newSettings));
+          setSelected(0);
+          setNotice(`自动识别为 ${detCols}×${detRows}，可拖动橙色参考线微调`);
+        } else {
+          setNotice(`已载入 ${nextImage.naturalWidth} × ${nextImage.naturalHeight}，拖动橙色参考线可校正切片`);
+        }
+      }
     };
     nextImage.onerror = () => { URL.revokeObjectURL(url); setNotice("图片读取失败，请换一张重试"); };
     nextImage.src = url;
@@ -95,6 +115,25 @@ export default function StickerStudio() {
       loadFile(new File([blob], "示例表情包.png", { type: "image/png" }));
     } catch { setNotice("示例图片加载失败，请刷新重试"); }
   }, [loadFile]);
+
+  const openPreview = useCallback(() => {
+    if (!image) return;
+    const thumbSize = Math.min(180, Math.max(60, Math.floor((632 - (columns - 1) * 8) / columns)));
+    setPreviewCols(columns);
+    setPreviewOpen(true);
+    setPreviewReady(false);
+    // Defer canvas render so the "loading" skeleton paints first
+    setTimeout(() => {
+      const urls: string[] = [];
+      for (let i = 0; i < count; i++) {
+        const canvas = document.createElement("canvas");
+        if (crops[i]) renderSticker(image, crops[i], canvas, thumbSize, thumbSize, settings[i] ?? defaultSettings);
+        urls.push(canvas.toDataURL("image/png"));
+      }
+      setPreviewUrls(urls);
+      setPreviewReady(true);
+    }, 0);
+  }, [image, columns, count, crops, settings]);
 
   useEffect(() => {
     let active = true;
@@ -181,13 +220,29 @@ export default function StickerStudio() {
     } catch { setNotice("导出失败，请重试"); } finally { setExporting(false); }
   };
 
+  const saveRole = async () => {
+    if (!image || exporting) return;
+    const name = window.prompt("角色名称（同名角色会追加表情）", fileName);
+    if (!name?.trim()) return;
+    setExporting(true);
+    try {
+      const blobs: Blob[] = [];
+      for (let index = 0; index < count; index += 1) blobs.push(await canvasToBlob(makeCanvas(index)));
+      const library = await updateLibrary();
+      const existing = library.characters.find(c => c.name === name.trim());
+      await addCharacter(name, blobs, existing?.id);
+      setNotice(`已将 ${count} 张切片存入角色「${name.trim()}」，返回首页即可配神评论`);
+    } catch { setNotice("角色保存失败，请检查本地存储空间后重试"); }
+    finally { setExporting(false); }
+  };
+
   const removeProject = async (id: string) => { if (id !== projectId) { await deleteLocalProject(id); await refreshProjects(); } };
 
   return <main className="app-shell">
     <header className="topbar">
-      <Link href="/" className="brand" aria-label="返回首页"><span className="brand-mark">切</span><div><strong>切切贴</strong><small>本地表情包工作台</small></div></Link>
-      <div className="top-center"><div className="privacy-pill"><span />本地处理 · 图片不上传</div>{image && <div className={`save-pill ${saveState}`}><span />{saveState === "saving" ? "正在保存" : saveState === "error" ? "保存失败" : "已自动保存"}</div>}</div>
-      <div className="top-actions"><Link href="/guide" className="ghost-button">使用说明</Link>{image && <><button className="ghost-button" onClick={() => { refreshProjects(); setHistoryOpen(true); }}>操作记录{projects.length ? ` (${projects.length})` : ""}</button><button className="ghost-button" onClick={() => inputRef.current?.click()}>重新导入</button><button className="primary-button" disabled={!image || exporting} onClick={downloadAll}>{exporting ? "正在打包…" : "导出全部 ZIP"}</button></>}</div>
+      <Link href="/" className="brand" aria-label="返回首页"><span className="brand-mark">切</span><div><strong>表情切切工坊</strong><small>本地表情包工作台</small></div></Link>
+      <div className="top-center"><div className="privacy-pill"><span />切图本地处理</div>{image && <div className={`save-pill ${saveState}`}><span />{saveState === "saving" ? "正在保存" : saveState === "error" ? "保存失败" : "已自动保存"}</div>}</div>
+      <div className="top-actions"><Link href="/prompts" className="ghost-button">Prompt 广场</Link><Link href="/guide" className="ghost-button">使用说明</Link>{image && <><button className="ghost-button" onClick={() => { refreshProjects(); setHistoryOpen(true); }}>操作记录{projects.length ? ` (${projects.length})` : ""}</button><button className="ghost-button" disabled={exporting} onClick={saveRole}>存入云端角色库</button><button className="ghost-button" onClick={() => inputRef.current?.click()}>重新导入</button><button className="primary-button" disabled={!image || exporting} onClick={openPreview}>{exporting ? "正在打包…" : "导出全部 ZIP"}</button></>}</div>
     </header>
 
     {!image ? <section className="editor-empty">
@@ -221,6 +276,34 @@ export default function StickerStudio() {
 
     <footer className="statusbar"><span className="status-dot" />{notice}<span className="status-spacer" />浏览器本地 Canvas 处理</footer>
     {historyOpen && <div className="history-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistoryOpen(false); }}><section className="history-dialog" role="dialog" aria-modal="true"><div className="history-header"><div><span className="step-dot">↺</span><div><h2>本地操作记录</h2><p>原图和编辑进度只保存在这个浏览器</p></div></div><button onClick={() => setHistoryOpen(false)}>×</button></div><div className="history-list">{projects.length ? projects.map((project) => <article key={project.id} className={project.id === projectId ? "history-item current" : "history-item"}><div className="history-icon">{project.columns}<small>×</small>{project.rows}</div><div className="history-info"><strong>{project.name}</strong><span>{project.columns * project.rows} 张 · {project.outputWidth} × {project.outputHeight}px</span><time>{new Date(project.updatedAt).toLocaleString("zh-CN")}</time></div><div className="history-actions"><button className="open-project" onClick={() => restoreProject(project)}>{project.id === projectId ? "当前项目" : "继续编辑"}</button><button className="delete-project" disabled={project.id === projectId} onClick={() => removeProject(project.id)}>删除</button></div></article>) : <div className="history-empty"><b>还没有保存记录</b><span>导入图片开始编辑后会自动保存</span></div>}</div><div className="history-foot"><span>自动保存约有 1 秒延迟</span><button className="primary-button" onClick={() => inputRef.current?.click()}>导入新图片</button></div></section></div>}
+
+    {previewOpen && <div className="history-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false); }}>
+      <section className="preview-dialog" role="dialog" aria-modal="true">
+        <div className="history-header">
+          <div><span className="step-dot">✦</span><div><h2>导出预览</h2><p>共 {count} 张 · {outputWidth} × {outputHeight}px — 点击格子可返回调整</p></div></div>
+          <button onClick={() => setPreviewOpen(false)}>×</button>
+        </div>
+        <div className="preview-grid" style={{ gridTemplateColumns: `repeat(${previewCols}, 1fr)` }}>
+          {!previewReady
+            ? <div className="preview-loading">正在渲染预览…</div>
+            : previewUrls.map((url, i) => (
+              <button key={i} className="preview-cell" title={`第 ${i + 1} 张 — 点击返回编辑`} onClick={() => { setPreviewOpen(false); setSelected(i); }}>
+                <img src={url} alt={`第 ${i + 1} 张`} />
+                <span>{String(i + 1).padStart(2, "0")}</span>
+              </button>
+            ))
+          }
+        </div>
+        <div className="history-foot">
+          <span>点任意格子返回编辑该贴纸</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="ghost-button" onClick={() => setPreviewOpen(false)}>取消</button>
+            <button className="primary-button" disabled={!previewReady || exporting} onClick={async () => { setPreviewOpen(false); await downloadAll(); }}>{exporting ? "正在打包…" : `确认导出 ${count} 张 ZIP`}</button>
+          </div>
+        </div>
+      </section>
+    </div>}
+
     <input ref={inputRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(event: ChangeEvent<HTMLInputElement>) => loadFile(event.target.files?.[0])} />
   </main>;
 }

@@ -233,7 +233,7 @@ export default function ExamplePage() {
 
       <p className="guide-foot">
         示例图片由 AI 生成 · Prompt 可自由修改用于个人创作<br />
-        切切贴 · 图片全程在浏览器本地处理，不会上传云端
+        切切贴 · 切图与导出在浏览器本地完成
       </p>
     </main>
   </>;

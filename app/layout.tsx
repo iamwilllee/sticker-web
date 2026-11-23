@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "切切贴 · 本地表情包工作台",
-  description: "在浏览器本地完成表情包切片、抠白底、校正、描边与导出。",
+  title: "表情切切工坊 · 神评论表情包",
+  description: "收藏神评论，制作纯文字和人物配字表情包；支持角色切图与本地导出。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

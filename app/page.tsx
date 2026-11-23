@@ -1,5 +1,2 @@
-import Welcome from "./welcome";
-
-export default function Home() {
-  return <Welcome />;
-}
+import CommentStudio from "./comments/comment-studio";
+export default function Home() { return <CommentStudio />; }

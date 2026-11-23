@@ -17,7 +17,7 @@ export default function GuidePage() {
       <header className="guide-hero">
         <span className="eyebrow">GUIDE</span>
         <h1>使用说明 &amp; 上架微信表情</h1>
-        <p>从一张表情大图到微信表情商店，这一步步走通。所有图片只在你的浏览器里处理，不会上传任何服务器。</p>
+        <p>从一张表情大图到微信表情商店，这一步步走通。切图与导出在你的浏览器里完成，登录保存的角色与作品可同步云端。</p>
         <div style={{ marginTop: 14 }}>
           <Link href="/example" className="primary-button" style={{ display: "inline-flex", textDecoration: "none", padding: "10px 20px", fontSize: 13 }}>
             📸 查看完整示例（AI 生图 + 切片 + 上架）
@@ -123,7 +123,7 @@ export default function GuidePage() {
         </div>
       </section>
 
-      <p className="guide-foot">切切贴 · 图片全程在浏览器本地处理，不会上传云端。<br />导出即符合微信表情尺寸规范，祝你一次过审。</p>
+      <p className="guide-foot">切切贴 · 切图与导出在浏览器本地完成。<br />导出即符合微信表情尺寸规范，祝你一次过审。</p>
     </main>
   </>;
 }
